@@ -37,7 +37,7 @@ function startDay() {
     xray: { on: false, t: -9 }, printing: null, printQueue: [], effects: [],
     ruleInst: null, rulePos: [232, 198], ruleOpened: false, speakerT: -9, fightT: -9,
     pay: 0, bonus: 0, bribe: 0, fines: 0, cites: 0, correct: 0, total: 0, flash: null, clock0: now,
-    ending: false, event: null, closeup: null, bday: null, lastFinish: now, tensionSrc: null,
+    ending: false, event: null, closeup: null, bday: null, lastFinish: now, tensionSrc: null, wrongList: [],
   };
   // Day 2 开局明示测谎玩法（一次性）
   if (S.day === 2 && !S.tut.quizIntro) {
@@ -58,7 +58,7 @@ function say(who, text) {
   B.lines.push({ t: now, who, text, ent: B.ent });
   const pitch = who === 'C' ? 170 : who === 'Q' ? 160 : (B.ent ? B.ent.spec.voice : 125);
   SFX.mumble(text, pitch, B.lines.length * 7 + S.day);
-  if (who === 'E' && B.ent) B.ent.talkUntil = now + Math.min(1.3, 0.25 + 0.065 * [...text].length);
+  if (who === 'E' && B.ent) B.ent.talkUntil = now + Math.min(1.3, 0.25 + 0.065 * [...text].length) / SPEED;
 }
 
 function runSteps(steps, delay = 0) {
@@ -79,7 +79,7 @@ function runSteps(steps, delay = 0) {
       if (text) say(who, text);
     });
     const len = text ? [...text].length : 0;
-    t += o.hold !== undefined ? o.hold : Math.max(0.9, 0.4 + 0.085 * len);
+    t += (o.hold !== undefined ? o.hold : Math.max(0.9, 0.4 + 0.085 * len)) / SPEED;
   }
   if (e) e.busyUntil = Math.max(e.busyUntil || 0, now + t);
   return t;
@@ -197,6 +197,14 @@ function judge(e, dec) {
     return;
   }
   S.stats.wrong++;
+  // 错题回顾：结算页逐条复盘
+  const iddoc = e.docs.find((d) => d.key === 'id');
+  B.wrongList.push({
+    who: (iddoc && iddoc.doc.name) || spec.person,
+    my: { approve: '盖了准予', deny: '盖了拒绝', detain: '扭送了' }[dec] || dec,
+    ok: spec.ok.map((k) => ({ approve: '准予', deny: '拒绝', detain: '扭送' }[k])).join('/'),
+    reason: spec.reason || '证件齐全，信息一致',
+  });
   const lines = dec === 'approve' ? ['放行了不合规人员', spec.reason || '']
     : dec === 'detain' ? ['无故扭送合规旅客', '证件齐全，信息一致'] : ['拒绝了合规旅客', '证件齐全，信息一致'];
   if (dec === 'approve' && spec.hint) lines.push(spec.hint);
@@ -208,6 +216,12 @@ function cite(lines, delay = 0.5) {
   if (B.cites > 1) B.fines += 5;
   lines.push(B.cites > 1 ? '罚款：5 元（当月工资里扣）' : '警告：再犯开始罚款');
   later(delay, () => printDoc(new Citation(lines), 1.1, 'cit'));
+  // 无限班表：一天三次判错直接查封
+  if (S.endless && B.cites >= 3) {
+    B.ending = true;
+    S.flags.overMsg = '一天被判错三次，绿盾办收回了你的工牌。';
+    later(2.2, () => go('over'));
+  }
 }
 
 function printDoc(doc, dur, key) {
@@ -403,16 +417,18 @@ function fieldAt(x, y) {
     }
   }
   if (B.xray.on && e && e.spec.xray && entrantX(e) !== null) {
+    const XP = ptr.mouse ? 3 : 6;
     for (const it of e.spec.xray) {
       const b = xrayItemBox(e, it);
-      if (inBox(x, y, [b[0] - 3, b[1] - 3, b[2] + 3, b[3] + 3])) return { key: it.key, box: () => xrayItemBox(e, it), xr: it };
+      if (inBox(x, y, [b[0] - XP, b[1] - XP, b[2] + XP, b[3] + XP])) return { key: it.key, box: () => xrayItemBox(e, it), xr: it };
     }
   }
   for (const d of [...B.docs].reverse()) {
     if (!d.big || !inBox(x, y, docBox(d)) || !inBox(x, y, DESK)) continue;
     let best = null;
+    const PAD = ptr.mouse ? 1 : 3;
     for (const [name, f] of Object.entries(d.doc.fields)) {
-      const b = [d.x + f[0] - 1, d.y + f[1] - 1, d.x + f[2] + 1, d.y + f[3] + 1];
+      const b = [d.x + f[0] - PAD, d.y + f[1] - PAD, d.x + f[2] + PAD, d.y + f[3] + PAD];
       if (inBox(x, y, b)) best = { key: `${d.key}.${name}`, d, box: () => [d.x + f[0], d.y + f[1], d.x + f[2], d.y + f[3]] };
     }
     return best || { d, key: null };
@@ -815,6 +831,7 @@ function afterBirthday(e, dec) {
 function endBday() {
   B.bday = null;
   SFX.play('fanfare');
+  S.flags.tiedanIn = true;
   flash('系统提示：今日起，王铁蛋为合法网民。');
   if (B.idx >= B.queue.length) endDaySoon();
 }
@@ -973,7 +990,7 @@ function drawBoothLower() {
   outline(x0, y0, x0 + 18, y0 + 16, K.METAL_L);
   for (let yy = y0 + 3; yy < y0 + 15; yy += 3) rect(x0 + 3, yy, x0 + 15, yy, K.INK);
   for (const { ln, size, box } of lineBoxes()) {
-    const n = Math.max(1, Math.floor((now - ln.t) * 26));
+    const n = Math.max(1, Math.floor((now - ln.t) * 26 * SPEED));
     const [lx, y] = box;
     rect(...box, 'rgb(30,28,26)');
     outline(...box, 'rgb(76,70,64)');

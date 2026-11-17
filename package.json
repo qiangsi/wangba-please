@@ -4,6 +4,6 @@
   "private": true,
   "description": "网吧，PLEASE：Papers, Please 像素风小游戏（毛豆电竞网吧）",
   "scripts": {
-    "test": "node tests/boot.js && node tests/smoke.js"
+    "test": "node tests/boot.js && node tests/smoke.js && node tests/endless.js"
   }
 }

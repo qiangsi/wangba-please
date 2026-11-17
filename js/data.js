@@ -91,6 +91,10 @@ const QUIZ = [
   ['敌军还有五秒到达战场？', '全军出击！'],
   ['你作业写完了吗？', '写完了，就差一点儿！'],
   ['今天星期几？', '疯狂星期四！V 我 50！'],
+  ['锄禾日当午？', '汗滴禾下土！'],
+  ['床前明月光？', '疑是地上霜！'],
+  ['一二三四五？', '上山打老虎！'],
+  ['小燕子，穿花衣？', '年年春天来这里！'],
 ];
 const QUIZ_THURSDAY = 7;
 const QUIZ_MINI = 4;
@@ -109,6 +113,12 @@ const RANDOM_TELLS = [
     [['C', '你们老师姓什么？'], ['E', '……我们教练！健身教练！', { sweat: true, expr: 'nervous' }]]],
   ['我妈八点来接我。', '被家长接送的“成年人”',
     [['C', '你多大？'], ['E', '三十！我妈就是爱接我！', { sweat: true, expr: 'shock' }]]],
+  ['我们班主任说……我是说我们队长。', '差点说漏“班主任”',
+    [['C', '你们队长？哪个队的？'], ['E', '……篮球队的！公司篮球队！', { sweat: true, expr: 'nervous' }]]],
+  ['红领巾今天忘戴了。', '天天戴红领巾的人才会忘戴',
+    [['C', '红领巾？'], ['E', '……我哥的！装饰品！', { sweat: true, expr: 'shock' }]]],
+  ['我爸手机上装着班级群。', '班级群在你爸手机上',
+    [['C', '班级群？'], ['E', '……班级群就是……老板群！', { sweat: true, expr: 'nervous' }]]],
 ];
 
 // ———————————————— 工具 ————————————————
@@ -575,6 +585,14 @@ function flawed(day, n) { return shuffle(FLAWS[day].slice()).slice(0, n).map((k)
 function buildQueue(day) {
   POOL_LEFT = [];
   const R = (kind) => randomEntrant(day, kind);
+  // 无限班表：通关后解锁，随机客流 + 轮换事件
+  if (day > 6) {
+    const n = 6 + Math.min(4, day - 7);
+    const q = [R('valid'), { type: day % 2 ? 'fence' : 'rush' }];
+    for (let k = 0; k < n; k++) q.push(k % 3 === 2 ? R('valid') : R(pick(FLAWS[6])));
+    q.push(R('valid'));
+    return q;
+  }
   if (day === 1) {
     const f = day1Fixed();
     return [f.grandpa, R('valid'), f.tiedan, R(Math.random() < 0.5 ? 'valid' : 'underage'), f.boss, R('valid')];

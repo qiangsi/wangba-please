@@ -27,6 +27,10 @@ const C = {
 };
 const K = {}; for (const k in C) K[k] = rgb(C[k]);
 
+// 对话倍速（1 原速 / 2 倍速），设置页可切，持久化由 index.html 的按钮负责
+let SPEED = 1;
+try { if (parseFloat(localStorage.getItem('wangba-speed')) === 2) SPEED = 2; } catch (e) { /* 忽略 */ }
+
 let G = null;
 function setCtx(ctx) { G = ctx; G.imageSmoothingEnabled = false; }
 

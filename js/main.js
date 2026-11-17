@@ -129,6 +129,14 @@ function onDown(ev) {
   Object.assign(ptr, { x, y, down: true, mouse: ev.pointerType === 'mouse' });
   if (canvasEl.setPointerCapture) canvasEl.setPointerCapture(ev.pointerId);
   ev.preventDefault();
+  // 点击任意处：快进当前对话（打字立刻完成，反应与离场提前）
+  if (scene === 'booth' && B && B.lines.length) {
+    for (const ln of B.lines.slice(-3)) {
+      const total = [...ln.text].length / 26 / SPEED;
+      if (now - ln.t < total) ln.t = now - total - 0.01;
+    }
+    if (B.ent && B.ent.busyUntil > now + 0.15) B.ent.busyUntil = now + 0.15;
+  }
   if (scene === 'booth') boothInput(x, y);
   else sceneClick(x, y);
 }

@@ -8,6 +8,8 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="description" content="网吧，PLEASE：Papers, Please 像素风小游戏。你是毛豆电竞网吧的夜班网管小陈，绿盾严打周坐镇收银台，揪出拿家长身份证上网的小学生。">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>网吧，PLEASE · 请出示你的身份证</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Cpath fill='%2350a8b4' d='M6 0h1v13H6zM0 6h13v1H0zM5 3h3v7H5zM3 5h7v3H3z'/%3E%3C/svg%3E">
 <style>
@@ -24,6 +26,7 @@
     border: 1px solid #4a4440; border-radius: 3px; padding: 3px 8px; cursor: pointer;
   }
   .ui button:hover { color: #e4dfd4; }
+  .ui input[type="range"] { width: 88px; vertical-align: middle; accent-color: #50a8b4; cursor: pointer; }
   @media (max-height: 500px) { .ui { top: 2px; right: 2px; opacity: 0.55; } .ui button { font-size: 10px; padding: 1px 5px; } }
   #rotate {
     display: none; position: fixed; inset: 0; z-index: 3; background: rgba(22, 18, 18, 0.92);
@@ -37,7 +40,9 @@
 </head>
 <body>
 <canvas id="game" width="640" height="360" aria-label="网吧，PLEASE 游戏画面"></canvas>
-<div class="ui">
+<div class="ui" style="align-items:center;">
+  <input id="vol" type="range" min="0" max="100" value="50" aria-label="音量">
+  <button id="speed" type="button">倍速：关</button>
   <button id="mute" type="button">声音：开</button>
   <button id="full" type="button">全屏</button>
 </div>
@@ -47,13 +52,13 @@
   <button type="button" onclick="this.parentNode.classList.remove('show')" style="margin-top:8px;padding:6px 14px">先竖着玩</button>
 </div>
 <noscript>这个游戏需要开启 JavaScript。</noscript>
-<script src="js/gfx.js?v=20261106"></script>
-<script src="js/sfx.js?v=20261106"></script>
-<script src="js/docs.js?v=20261106"></script>
-<script src="js/data.js?v=20261106"></script>
-<script src="js/booth.js?v=20261106"></script>
-<script src="js/screens.js?v=20261106"></script>
-<script src="js/main.js?v=20261106"></script>
+<script src="js/gfx.js?v=20261118"></script>
+<script src="js/sfx.js?v=20261118"></script>
+<script src="js/docs.js?v=20261118"></script>
+<script src="js/data.js?v=20261118"></script>
+<script src="js/booth.js?v=20261118"></script>
+<script src="js/screens.js?v=20261118"></script>
+<script src="js/main.js?v=20261118"></script>
 <script>
   document.getElementById('mute').addEventListener('click', () => toggleMute());
   const fullBtn = document.getElementById('full');
@@ -66,6 +71,23 @@
     }
     const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
     if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+  });
+  const vol = document.getElementById('vol');
+  const speedBtn = document.getElementById('speed');
+  try {
+    const sv = localStorage.getItem('wangba-vol');
+    if (sv !== null) vol.value = sv;
+    const sp = localStorage.getItem('wangba-speed');
+    if (sp) { SPEED = parseFloat(sp) || 1; speedBtn.textContent = SPEED > 1 ? '倍速：开' : '倍速：关'; }
+  } catch (e) {}
+  vol.addEventListener('input', () => {
+    SFX.init(); SFX.setVolume(vol.value / 100);
+    try { localStorage.setItem('wangba-vol', vol.value); } catch (e) {}
+  });
+  speedBtn.addEventListener('click', () => {
+    SPEED = SPEED > 1 ? 1 : 2;
+    speedBtn.textContent = SPEED > 1 ? '倍速：开' : '倍速：关';
+    try { localStorage.setItem('wangba-speed', String(SPEED)); } catch (e) {}
   });
 </script>
 </body>

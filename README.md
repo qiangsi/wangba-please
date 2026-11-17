@@ -41,3 +41,10 @@ js/booth.js     检查台玩法：拖拽/盖章/检查/测谎/X光/事件
 js/screens.js   开场/标题/报纸/结算/结局 + 日期天气牌
 js/main.js      场景切换、输入分发、主循环、背景预渲染
 ```
+
+## 测试与部署
+
+- `npm test`：启动检查 + 六天全流程回归 + 无限班表检查（零依赖，node 直跑）
+- GitHub Actions：PR/push 自动跑测试；push 到 main 自动部署到 maodou-wangba.pinme.dev（需在仓库 Secrets 配置 `PINME_APPKEY`，部署时自动用 commit hash 刷新资源版本号）
+- 无限班表：通关一次后，标题页左下出现入口；随机客流 + 轮换事件，一天三次判错即查封
+- 成就：结局页可查（完美的一天 / 铁面无私 / 合作愉快 / 有猫万事足 / 政教处之友 / 六年之约）

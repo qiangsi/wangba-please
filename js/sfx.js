@@ -1,7 +1,7 @@
 'use strict';
 // 音效引擎：全部 WebAudio 程序合成，无音频文件。
 const SFX = {
-  ac: null, out: null, muted: false, ambGain: null, sirenH: null,
+  ac: null, out: null, muted: false, ambGain: null, sirenH: null, vol: 0.5,
 
   init() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; }
@@ -9,7 +9,7 @@ const SFX = {
     if (!AC) return;
     this.ac = new AC();
     this.out = this.ac.createGain();
-    this.out.gain.value = 0.5;
+    this.out.gain.value = this.muted ? 0 : this.vol;
     this.out.connect(this.ac.destination);
     // 环境底噪（网吧嗡嗡声）
     const buf = this.ac.createBuffer(1, this.ac.sampleRate * 2, this.ac.sampleRate);
@@ -35,8 +35,13 @@ const SFX = {
   toggleMute() {
     this.init();
     this.muted = !this.muted;
-    if (this.out) this.out.gain.value = this.muted ? 0 : 0.5;
+    if (this.out) this.out.gain.value = this.muted ? 0 : this.vol;
     return this.muted;
+  },
+
+  setVolume(v) {
+    this.vol = Math.max(0, Math.min(1, v));
+    if (this.out) this.out.gain.value = this.muted ? 0 : this.vol;
   },
 
   osc(type, f0, f1, t0, dur, vol, delay = 0) {
@@ -152,3 +157,9 @@ const SFX = {
 
   stop(h) { if (h && h.g) { try { h.g.gain.linearRampToValueAtTime(0, this.ac.currentTime + 0.2); } catch (e) {} } },
 };
+
+// 恢复上次的音量设置
+try {
+  const sv = parseFloat(localStorage.getItem('wangba-vol'));
+  if (isFinite(sv)) SFX.vol = Math.max(0, Math.min(1, sv));
+} catch (e) { /* 无 localStorage 就用默认值 */ }

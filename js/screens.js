@@ -4,10 +4,20 @@
 const SAVE_KEY = 'wangba-please-save-v1';
 const MEMBERS = ['cat', 'uncle', 'nephew'];
 
+// 成就清单：drawEnd 用 stats/flags 推导，无需额外状态
+const ACH_LIST = [
+  { id: 'perfect', name: '完美的一天', hint: '某天接待零判错', has: () => !!S.ach.perfectDay },
+  { id: 'clean', name: '铁面无私', hint: '整周判错不超过 2 次', has: () => (S.stats.wrong || 0) <= 2 },
+  { id: 'bribed', name: '合作愉快', hint: '收过后巷联盟的网费', has: () => !!S.flags.bribed },
+  { id: 'cat', name: '有猫万事足', hint: '橘座陪你到最后', has: () => !S.family.cat.gone },
+  { id: 'send', name: '政教处之友', hint: '累计扭送 3 人', has: () => (S.stats.detain || 0) >= 3 },
+  { id: 'tiedan', name: '六年之约', hint: '在铁蛋成年那天放行他', has: () => !!S.flags.tiedanIn },
+];
+
 function newGame() {
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, {
-    day: 1, savings: 0,
+    day: 1, savings: 0, endless: false, ach: { perfectDay: null },
     anchor: new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime(),
     family: {
       cat: { name: '橘座（猫）', hunger: 0, gone: false },
@@ -20,6 +30,7 @@ function newGame() {
 }
 
 function saveGame() {
+  if (S.endless) return; // 无限班表按局玩，不占战役存档
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 存不了就算了 */ }
 }
 function loadSave() {
@@ -36,7 +47,7 @@ function loadSave() {
 }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 同上 */ } }
 
-// ———————————————————— 首屏日期/天气牌 ————————————————————
+// ———— 首屏日期/天气牌 ————
 
 const WEATHER = { txt: '', temp: '' };
 function fetchT(url, ms) {
@@ -97,7 +108,12 @@ function drawDateChip() {
   txt(x0 + 7, y0 + 19, l2, 10, K.NEON_D);
 }
 
-// ———————————————————— 打字机 ————————————————————
+// ———————— 打字机 ————————
+
+const INF_BTN = [60, 336, 240, 356];
+function getClear() {
+  try { return localStorage.getItem('wangba-clear') === '1'; } catch (e) { return false; }
+}
 
 function typeLines(paras) {
   const out = [];
@@ -171,10 +187,16 @@ function drawTitle(t) {
       txt(center(box)[0], box[1] + 7, label, 12, K.WHITE, 'ma');
     }
   } else if (Math.floor(t * 2) % 2 === 0) txt(W / 2, 344, '点击开始上班', 12, K.WHITE, 'ma');
+  if (getClear() && t >= 1.6) {
+    const hover = ptr.mouse && inBox(ptr.x, ptr.y, INF_BTN);
+    rect(INF_BTN[0], INF_BTN[1], INF_BTN[2], INF_BTN[3], hover ? K.NEON_D : 'rgb(20,40,42)'); outline(INF_BTN[0], INF_BTN[1], INF_BTN[2], INF_BTN[3], K.NEON);
+    txt(center(INF_BTN)[0], INF_BTN[1] + 6, '无限班表 ▶', 10, K.WHITE, 'ma');
+  }
 }
 
 function titleClick(x, y) {
   if (st() < 1.6) return;
+  if (getClear() && inBox(x, y, INF_BTN)) { newGame(); S.endless = true; S.day = 7; go('daycard'); return; }
   const save = loadSave();
   if (!save) { newGame(); go('daycard'); return; }
   if (inBox(x, y, CONTINUE_TITLE)) { newGame(); Object.assign(S, save); go('daycard'); return; }
@@ -195,7 +217,7 @@ function drawDayCard(t) {
   rect(0, 0, W - 1, H - 1, K.INK);
   if (t < 0.55) return;
   bigText(W / 2, 128, `DAY ${S.day}`, 12, 4, K.WHITE);
-  txt(W / 2, 196, `${gameDate(S.day)}  ${gameWeekday(S.day)}  ·  绿盾严打周`, 10, K.GREY, 'ma');
+  txt(W / 2, 196, `${gameDate(S.day)}  ${gameWeekday(S.day)}  ·  ${S.endless ? '无限班表' : '绿盾严打周'}`, 10, K.GREY, 'ma');
 }
 
 // ———————————————————— 报纸 ————————————————————
@@ -210,7 +232,7 @@ const NEWS_ICON = {
 };
 
 function drawNews(t) {
-  const n = { ...NEWS[S.day] };
+  const n = { ...(NEWS[S.day] || { h1: '严打常态化', sub: '绿盾办宣布无限期巡查各大网吧', h2: '网友：网管才是最累的人', icon: 'gate' }) };
   if (S.day === 6 && S.flags.bribed) n.h2 = '后巷联盟：感谢某位网管的“合作”';
   rect(0, 0, W - 1, H - 1, K.DESK);
   for (let y = 4; y < H; y += 7) if ((y * 7919) % 10 < 6) rect(0, y, W - 1, y, K.DESK_D);
@@ -261,7 +283,9 @@ function initSummary() {
   if (MEMBERS.some((k) => fam[k].sick && !fam[k].gone)) rows.push(['med', '药费', 10]);
   if (fam.nephew.wantsGPU) rows.push(['gpu', '侄子的新皮肤', 20]);
   if (!fam.cat.gone) rows.push(['treat', '猫条（橘座最爱）', 10]);
-  SUM = { start: S.savings, pay: B.pay, bonus: B.bonus, bribe: B.bribe, fines: B.fines, correct: B.correct, total: B.total, rows, on: {}, final };
+  SUM = { start: S.savings, pay: B.pay, bonus: B.bonus, bribe: B.bribe, fines: B.fines, correct: B.correct, total: B.total, rows, on: {}, final,
+    wrong: (B.wrongList || []).slice(0, 4), wrongMore: Math.max(0, (B.wrongList || []).length - 4) };
+  if (SUM.total >= 4 && SUM.correct === SUM.total && !S.ach.perfectDay) S.ach.perfectDay = S.day;
 }
 
 function sumBalance() {
@@ -367,6 +391,16 @@ function drawSummary(t) {
     wrap(s, 10, 250).forEach((ln, i) => txt(370, fy + 15 + i * 12, ln, 10, col));
     fy += 36;
   }
+  // 今日判错回顾
+  const wrong = SUM.wrong || [];
+  txt(370, 196, '今日判错', 8, K.GREY_D);
+  if (!wrong.length) txt(370, 208, '零判错，好样的。', 8, K.GREEN_L);
+  wrong.forEach((w, i) => {
+    const yy = 208 + i * 22;
+    txt(370, yy, `${i + 1}. ${w.who}：你${w.my}`, 8, K.RED_L);
+    txt(378, yy + 10, `应：${w.ok} · ${w.reason}`, 8, K.GREY);
+  });
+  if (SUM.wrongMore) txt(370, 208 + wrong.length * 22, `……共 ${wrong.length + SUM.wrongMore} 条（详单见警告单）`, 8, K.GREY_D);
   if (!shown(k + 1)) return;
   const label = SUM.final ? '全剧终 ▶' : after < 0 ? '欠费……继续 ▶' : '睡觉，明天继续 ▶';
   rect(...CONTINUE_BTN, 'rgb(30,58,60)'); outline(...CONTINUE_BTN, K.NEON);
@@ -386,11 +420,19 @@ function summaryClick(x, y) {
   }
   if (!inBox(x, y, CONTINUE_BTN)) return;
   SFX.play('click');
-  if (SUM.final) { S.savings = 0; clearSave(); go('end'); return; }
+  if (SUM.final) {
+    S.savings = 0; clearSave();
+    try { localStorage.setItem('wangba-clear', '1'); } catch (e) {}
+    go('end'); return;
+  }
   const bal = sumBalance();
   S.family = familyAfter();
   S.savings = bal;
-  if (bal < 0) { clearSave(); go('over'); return; }
+  if (bal < 0) {
+    if (!S.endless) clearSave();
+    S.flags.overMsg = S.endless ? '欠费查封。' : S.flags.overMsg;
+    go('over'); return;
+  }
   S.day++;
   saveGame();
   go('daycard');
@@ -402,10 +444,11 @@ function drawEnd(t) {
   G.drawImage(BG_IMG, 0, 0);
   darken(0.9);
   const approve = S.flags.ending !== 'deny';
+  const zero = (S.stats.wrong || 0) === 0;
   rect(0, 34, W - 1, 124, 'rgb(30,58,60)');
   rect(0, 34, W - 1, 35, K.NEON); rect(0, 123, W - 1, 124, K.NEON);
   bigText(W / 2, 48, '网吧，PLEASE', 12, 3, K.WHITE, K.INK);
-  txt(W / 2, 110, approve ? '全剧终 · 感谢游玩' : '结局：铁面网管', 10, 'rgb(160,220,200)', 'ma');
+  txt(W / 2, 110, approve ? (zero ? '全剧终 · 零判错传说' : '全剧终 · 感谢游玩') : '结局：铁面网管', 10, 'rgb(160,220,200)', 'ma');
   const s = S.stats;
   if (t > 0.6) {
     txt(W / 2, 134, `放行 ${s.approve || 0}  ·  拒绝 ${s.deny || 0}  ·  扭送 ${s.detain || 0}  ·  判错 ${s.wrong}`, 12, K.WHITE, 'ma');
@@ -414,14 +457,28 @@ function drawEnd(t) {
   }
   if (t > 1.2) {
     if (approve) {
-      txt(W / 2, 178, '本游戏由一份被放行的策划案制作', 12, K.WHITE, 'ma');
-      if (S.flags.bribed) txt(W / 2, 196, '（你收过后巷联盟的网费，绿盾办还不知道）', 8, K.GREY, 'ma');
+      txt(W / 2, 172, zero ? '全周零判错——绿盾办把你的检查流程做成了全市教学案例。' : '本游戏由一份被放行的策划案制作', 12, K.WHITE, 'ma');
     } else {
-      txt(W / 2, 178, '网管小陈获得一枚奖章。策划案被拒，游戏无限期推迟。', 10, K.WHITE, 'ma');
-      txt(W / 2, 196, '（再玩一次，这次放他进来？）', 8, K.GREY, 'ma');
+      txt(W / 2, 172, '网管小陈获得一枚奖章。策划案被拒，游戏无限期推迟。', 10, K.WHITE, 'ma');
+      if ((s.detain || 0) >= 3) txt(W / 2, 190, `（扭送了 ${s.detain} 人，绿盾办另送一面锦旗）`, 8, K.GREY, 'ma');
+      txt(W / 2, 204, '（再玩一次，这次放他进来？）', 8, K.GREY, 'ma');
     }
   }
-  if (t > 1.8) bigText(W / 2, 214, approve ? '祝你有空就来打两把' : '绿盾行动，从我做起', 12, 2, 'rgb(160,220,200)', K.INK);
+  if (t > 1.5 && approve) {
+    let yy = 192;
+    if (S.flags.bribed) { txt(W / 2, yy, '（你收过后巷联盟的网费，绿盾办还不知道）', 8, K.GREY, 'ma'); yy += 12; }
+    if (S.family.cat.gone) { txt(W / 2, yy, '（只是橘座再也没回来……）', 8, K.GREY, 'ma'); yy += 12; }
+    if (S.family.uncle.gone) { txt(W / 2, yy, '（二舅终究没能看到这一天……）', 8, K.GREY, 'ma'); yy += 12; }
+  }
+  if (t > 1.8) bigText(W / 2, 222, approve ? '祝你有空就来打两把' : '绿盾行动，从我做起', 12, 2, 'rgb(160,220,200)', K.INK);
+  if (t > 2.2) {
+    txt(100, 262, '成就', 8, K.GREY_D);
+    ACH_LIST.forEach((a, i) => {
+      const got = a.has();
+      const col = i % 2, row = (i - col) / 2;
+      txt(100 + col * 230, 276 + row * 12, `${got ? '✓' : '✗'} ${a.name} · ${a.hint}`, 8, got ? K.GREEN_L : K.GREY_D);
+    });
+  }
   if (t > 2.4) {
     rect(...RESTART_BTN, 'rgb(30,58,60)'); outline(...RESTART_BTN, K.NEON);
     txt(center(RESTART_BTN)[0], RESTART_BTN[1] + 6, '再玩一次', 12, K.WHITE, 'ma');
@@ -432,8 +489,8 @@ function drawEnd(t) {
 function drawOver(t) {
   rect(0, 0, W - 1, H - 1, K.INK);
   bigText(W / 2, 110, '欠费查封', 12, 3, K.RED_L);
-  if (t > 0.6) txt(W / 2, 180, '房东贴了封条，网吧断网了。', 12, K.WHITE, 'ma');
-  if (t > 1.0) txt(W / 2, 204, '橘座去了隔壁网吧，二叔回了老家。', 10, K.GREY, 'ma');
+  if (t > 0.6) txt(W / 2, 180, S.flags.overMsg || '房东贴了封条，网吧断网了。', 12, K.WHITE, 'ma');
+  if (t > 1.0) txt(W / 2, 204, S.family.cat.gone ? '橘座去了隔壁网吧，二叔回了老家。' : '橘座还在门口等你，二叔回了老家。', 10, K.GREY, 'ma');
   if (t > 1.5) {
     rect(...RESTART_BTN, 'rgb(30,58,60)'); outline(...RESTART_BTN, K.NEON);
     txt(center(RESTART_BTN)[0], RESTART_BTN[1] + 6, '重新开张', 12, K.WHITE, 'ma');
