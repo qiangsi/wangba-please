@@ -1,0 +1,36 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: regression test
+        run: |
+          node tests/boot.js
+          node tests/smoke.js
+      - name: install pinme
+        run: npm install -g pinme
+      - name: bump asset version (commit sha)
+        run: node tools/bump-version.js "${GITHUB_SHA}"
+      - name: gather site files
+        run: |
+          mkdir -p dist
+          cp index.html manifest.json dist/
+          cp -r js icons dist/
+      - name: deploy to pinme
+        env:
+          PINME_APPKEY: ${{ secrets.PINME_APPKEY }}
+        run: |
+          if [ -z "$PINME_APPKEY" ]; then
+            echo "::warning::未配置 secrets.PINME_APPKEY，跳过自动部署。去 PinMe 官网生成 AppKey，添加到仓库 Settings → Secrets → Actions 后重跑即可。"
+            exit 0
+          fi
+          pinme set-appkey "$PINME_APPKEY"
+          pinme upload dist --domain maodou-wangba
