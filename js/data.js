@@ -583,6 +583,12 @@ function flawed(day, n) { return shuffle(FLAWS[day].slice()).slice(0, n).map((k)
 
 // 当天的队伍
 function buildQueue(day) {
+  const q = buildQueueRaw(day);
+  // 橘座招财：昨晚喂了猫粮，今天多来一位客人（第 2 天起生效）
+  return (S.flags.catLucky && S.day >= 2) ? q.concat([randomEntrant(day, 'valid')]) : q;
+}
+
+function buildQueueRaw(day) {
   POOL_LEFT = [];
   const R = (kind) => randomEntrant(day, kind);
   // 无限班表：通关后解锁，随机客流 + 轮换事件

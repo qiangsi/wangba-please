@@ -44,6 +44,19 @@ function startDay() {
     S.tut.quizIntro = true;
     later(2.2, () => flash('今日新玩法「测谎」：先用『检查』找疑点，再按『测谎』对暗号——小孩忍不住接下半句，接了就露馅！'));
   }
+  // 家人系统引导与增益播报
+  if (S.day === 4 && S.family.uncle.sick && !S.flags.uncleSickHint) {
+    S.flags.uncleSickHint = true;
+    later(2.6, () => flash('二舅病了：打烊结算时买「药费」，不然越拖越重。'));
+  }
+  if (S.flags.catLucky && !S.tut.catLuckyShown) {
+    S.tut.catLuckyShown = true;
+    later(3.4, () => flash('橘座昨晚吃得开心——今天多来了一位客人。'));
+  }
+  if (S.flags.uncleHelp && !S.tut.uncleHelpShown) {
+    S.tut.uncleHelpShown = true;
+    later(4.2, () => flash('二舅帮忙理货：今天每位消费 +1。'));
+  }
 }
 
 function later(dt, fn) { B.timers.push({ t: now + dt, fn }); }
@@ -188,7 +201,7 @@ function judge(e, dec) {
   }
   if (spec.ok.includes(dec)) {
     B.correct++; S.stats.correct++;
-    const reward = 5 + (dec === 'detain' && e.exposed ? 5 : 0);
+    const reward = 5 + (dec === 'detain' && e.exposed ? 5 : 0) + (S.flags.uncleHelp ? 1 : 0);
     B.pay += reward;
     if (dec === 'detain' && e.exposed) B.bonus += 5;
     // 正反馈：判对也要有即时回响（此前只有判错弹红警告单）
@@ -612,6 +625,14 @@ function boothDown(x, y) {
   if (inBox(x, y, INSPECT_BTN)) return setInspect(true);
   if (S.day >= 4 && inBox(x, y, XRAY_BTN)) return setXray(!B.xray.on);
   if (inBox(x, y, SPEAKER)) return callNext();
+  // 橘座：柜台上的猫，点它会理你
+  if (inBox(x, y, [148, 238, 184, 266])) {
+    SFX.play('meow');
+    flash(S.family.cat.gone ? '（柜台角落空了——橘座不会再回来了。）'
+      : S.family.cat.hunger >= 2 ? '橘座饿得直叫：打烊结算时记得买「猫粮」！'
+      : '橘座：喵。喂猫粮能招财，饿跑了就没了。');
+    return;
+  }
   if (S.day >= 2 && inBox(x, y, DETAIN_BTN)) return detain();
   if (S.day >= 2 && inBox(x, y, QUIZ_BTN)) return quiz();
   for (const d of [...B.docs].reverse()) {
@@ -663,7 +684,7 @@ function rushPick(kind) {
   SFX.play(kind === 'approve' ? 'stamp_app' : 'stamp_deny');
   B.shake = now;
   const okKind = r.kid ? 'deny' : 'approve';
-  if (kind === okKind) { ev.hits++; B.pay += 2; SFX.play('coin'); } else ev.wrong++;
+  if (kind === okKind) { ev.hits++; B.pay += 2 + (S.flags.nephewAd ? 1 : 0); SFX.play('coin'); } else ev.wrong++;
   B.ent.expr = kind === 'deny' ? 'shock' : 'smile';
   later(0.5, rushNext);
 }
@@ -1122,7 +1143,7 @@ const TUT_STEPS = [
   { id: 'tray', text: ['点右侧桌沿的把手「<」，拉出盖章栏'] },
   { id: 'stamp', text: ['把证件放到印章附近，按「拒绝」', '（会自动吸附对齐 · Ta 出生 2008 年，未满 18）'] },
   { id: 'return', text: ['最后把盖好章的证件拖回左边窗口', '还给旅客，Ta 就会离开——完成！'] },
-  { id: 'end', text: ['一天的流程就是这些！后面几天', '还会解锁『检查』『测谎』『X 光』。'] },
+  { id: 'end', text: ['一天的流程就是这些！后面还会解锁', '『检查』『测谎』『X 光』；打烊时', '记得喂橘座、照顾二舅哦。'] },
 ];
 let TUT_BTNS = [];
 

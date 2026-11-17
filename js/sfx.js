@@ -107,6 +107,8 @@ const SFX = {
       case 'glitch': for (let i = 0; i < 5; i++) this.noise(0, 0.04, 0.18 * v, 400 + Math.random() * 2800, 'bandpass', 2, i * 0.05); break;
       case 'fanfare': [523, 659, 784, 1047].forEach((f, i) => this.osc('triangle', f, 0, 0, 0.22, 0.13 * v, i * 0.11)); break;
       case 'coin': this.osc('square', 990, 0, 0, 0.06, 0.09 * v); this.osc('square', 1320, 0, 0, 0.25, 0.09 * v, 0.06); break;
+      case 'meow': this.osc('sine', 620, 880, 0, 0.12, 0.10 * v); this.osc('sine', 880, 560, 0, 0.16, 0.10 * v, 0.11); break;
+      case 'default': break;
       case 'citation': this.noise(0, 0.25, 0.1 * v, 1600, 'highpass'); this.osc('triangle', 880, 0, 0, 0.4, 0.09 * v, 0.2); break;
       case 'step': this.noise(0, 0.05, 0.10 * v, 300, 'lowpass'); break;
       case 'printer': break; // 由 printer() 定制

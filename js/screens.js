@@ -303,7 +303,8 @@ function familyAfter() {
   f.uncle.hunger = on.food ? Math.max(0, f.uncle.hunger - 1) : f.uncle.hunger + 1;
   if (f.uncle.sick) f.uncle.sick = on.med ? 0 : f.uncle.sick + 1;
   if (f.uncle.hunger >= 4 || f.uncle.sick >= 3) f.uncle.gone = true;
-  if (on.gpu) { f.nephew.wantsGPU = false; f.nephew.gpuHappy = true; } else f.nephew.gpuHappy = false;
+  // 侄子皮肤一次性永久生效
+  if (on.gpu || f.nephew.gpuHappy) { f.nephew.wantsGPU = false; f.nephew.gpuHappy = true; }
   return f;
 }
 
@@ -311,18 +312,18 @@ function familyStatus(k, m) {
   if (k === 'cat') {
     if (m.gone) return ['猫跑了（去了隔壁网吧）', 'bad'];
     if (m.hunger >= 2) return ['很饿（盯上了你的泡面）', 'warn'];
-    if (m.hunger >= 1) return ['饿了', 'warn'];
-    return ['吃饱了在打呼噜', 'good'];
+    if (m.hunger >= 1) return ['饿了（明天不招财）', 'warn'];
+    return ['吃饱了在打呼噜（明天招财：多来 1 位客人）', 'good'];
   }
   if (k === 'uncle') {
     if (m.gone) return ['回老家养病了', 'bad'];
-    if (m.sick >= 2) return ['病重', 'bad'];
-    if (m.sick) return ['生病', 'warn'];
-    if (m.hunger >= 2) return ['很饿', 'warn'];
+    if (m.sick >= 2) return ['病重（没法帮你理货）', 'bad'];
+    if (m.sick) return ['生病（买药费才能康复）', 'warn'];
+    if (m.hunger >= 2) return ['很饿（明天不帮你理货）', 'warn'];
     if (m.hunger >= 1) return ['饿了', 'warn'];
-    return ['挺好（在浇花）', 'ok'];
+    return ['挺好（明天帮你理货：每人消费 +1）', 'good'];
   }
-  if (m.gpuHappy) return ['开心（新皮肤已到账）', 'good'];
+  if (m.gpuHappy) return ['开心（新皮肤已到账 · 帮网吧发传单：快剪每人 +1）', 'good'];
   if (m.wantsGPU) return ['想要新皮肤（一直在叹气）', 'warn'];
   return ['在写作业（装的）', 'ok'];
 }
@@ -361,6 +362,7 @@ function drawSummary(t) {
   if (!SUM.final) {
     y += 2;
     txt(70, y, '开销（点击勾选）', 8, K.GREY_D);
+    if (S.day === 1 && !S.tut.sumIntro) { S.tut.sumIntro = true; txt(180, y, '← 照顾好家里人：猫粮喂橘座、伙食给二舅，饿过头他们会离开你', 8, K.ORANGE); }
     y += 12;
     for (const [key, label, cost] of SUM.rows) {
       if (!shown(k++)) return;
@@ -427,6 +429,10 @@ function summaryClick(x, y) {
   }
   const bal = sumBalance();
   S.family = familyAfter();
+  // 家人增益（写入 flags，明天检查台生效）
+  S.flags.catLucky = !S.family.cat.gone && !!SUM.on.cat;
+  S.flags.uncleHelp = !S.family.uncle.gone && !!SUM.on.food && !S.family.uncle.sick;
+  S.flags.nephewAd = !!S.family.nephew.gpuHappy;
   S.savings = bal;
   if (bal < 0) {
     if (!S.endless) clearSave();
